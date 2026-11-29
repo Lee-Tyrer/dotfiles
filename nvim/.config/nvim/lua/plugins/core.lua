@@ -1,4 +1,31 @@
+-- Use a conventional project environment automatically. This handles uv's
+-- default `.venv` layout while venv-selector remains available for exceptions.
+local function project_python(root)
+  if not root then
+    return
+  end
+  for _, env in ipairs({ ".venv", "venv" }) do
+    for _, executable in ipairs({ "bin/python", "Scripts/python.exe" }) do
+      local python = vim.fs.joinpath(root, env, executable)
+      if vim.uv.fs_stat(python) then
+        return python
+      end
+    end
+  end
+  if vim.env.VIRTUAL_ENV then
+    local python = vim.fs.joinpath(vim.env.VIRTUAL_ENV, "bin", "python")
+    if vim.uv.fs_stat(python) then
+      return python
+    end
+  end
+end
+
 return {
+  {
+    "MeanderingProgrammer/render-markdown.nvim",
+    ft = { "markdown" },
+    opts = {},
+  },
   {
     "webhooked/kanso.nvim",
     opts = {
@@ -26,18 +53,20 @@ return {
   {
     "mason-org/mason.nvim",
     opts = {
-      ensure_installed = { "pyright", "ruff", "mypy" },
+      ensure_installed = { "ruff", "mypy", "prettierd", "graphql-language-service-cli" },
     },
   },
-  -- Conform
+  -- Python formatting: ruff only. Fix lint first, sort imports, then format,
+  -- so the formatter has the last word on layout.
   {
     "stevearc/conform.nvim",
     opts = function(_, opts)
       opts.formatters_by_ft["htmldjango"] = { "djlint" }
       opts.formatters_by_ft["html"] = { "djlint" }
-      opts.formatters_by_ft["python"] = { "ruff_organize_imports", "ruff_format" }
+      opts.formatters_by_ft["python"] = { "ruff_fix", "ruff_organize_imports", "ruff_format" }
       opts.formatters = opts.formatters or {}
       local ruff_command = require("conform.util").find_executable({ ".venv/bin/ruff" }, "ruff")
+      opts.formatters.ruff_fix = { command = ruff_command }
       opts.formatters.ruff_organize_imports = { command = ruff_command }
       opts.formatters.ruff_format = { command = ruff_command }
     end,
@@ -57,8 +86,65 @@ return {
         jinja_lsp = {
           filetypes = { "htmldjango", "html" },
         },
+        -- graphql-lsp only attaches where a GraphQL config file resolves a root,
+        -- so the extra filetypes pick up gql`...` tags only in GraphQL projects.
+        graphql = {
+          filetypes = {
+            "graphql",
+            "typescript",
+            "typescriptreact",
+            "javascript",
+            "javascriptreact",
+            "svelte",
+          },
+        },
+        tailwindcss = {
+          filetypes_include = { "svelte" },
+          settings = {
+            tailwindCSS = {
+              includeLanguages = {
+                svelte = "html",
+              },
+            },
+          },
+        },
+        basedpyright = {
+          before_init = function(_, config)
+            local python = project_python(config.root_dir)
+            if python then
+              config.settings = config.settings or {}
+              config.settings.python = config.settings.python or {}
+              config.settings.python.pythonPath = python
+            end
+          end,
+          settings = {
+            basedpyright = {
+              -- Ruff owns imports, so do not offer a second organizeImports action.
+              disableOrganizeImports = true,
+              analysis = {
+                autoImportCompletions = true,
+                autoSearchPaths = true,
+                typeCheckingMode = "standard",
+                diagnosticMode = "openFilesOnly",
+              },
+            },
+          },
+        },
       },
     },
+  },
+  {
+    "nvim-treesitter/nvim-treesitter",
+    opts = function(_, opts)
+      -- graphql covers .graphql files and gql`...` template literals in ts/js.
+      opts.ensure_installed = opts.ensure_installed or {}
+      vim.list_extend(opts.ensure_installed, { "graphql" })
+    end,
+  },
+  {
+    "L3MON4D3/LuaSnip",
+    version = "v2.*",
+    build = "make install_jsregexp",
   },
   -- Generate docstrings using neogen
   {
@@ -118,6 +204,19 @@ return {
   {
     "folke/snacks.nvim",
     opts = {
+      -- Open files from the lazygit popup in the parent Neovim instance.
+      lazygit = {
+        config = {
+          os = {
+            editPreset = "",
+            edit = [=[[ -z "$NVIM" ] && (nvim -- {{filename}}) || (nvim --server "$NVIM" --remote-send "q" && nvim --server "$NVIM" --remote {{filename}})]=],
+            editAtLine = [=[[ -z "$NVIM" ] && (nvim +{{line}} -- {{filename}}) || (nvim --server "$NVIM" --remote-send "q" && nvim --server "$NVIM" --remote {{filename}} && nvim --server "$NVIM" --remote-send ":{{line}}<CR>")]=],
+            editAtLineAndWait = "nvim +{{line}} -- {{filename}}",
+            openDirInEditor = [=[[ -z "$NVIM" ] && (nvim -- {{dir}}) || (nvim --server "$NVIM" --remote-send "q" && nvim --server "$NVIM" --remote {{dir}})]=],
+            editInTerminal = false,
+          },
+        },
+      },
       dashboard = {
         enabled = true,
         sections = {
@@ -148,6 +247,12 @@ return {
     opts = {
       nes = {
         enabled = false,
+      },
+      cli = {
+        prompts = {
+          improve = "Here is a function. Improve it for clarity, readability and obvious bug fixes, return the entire updated function and limit helpers while maintaining the same behaviour. Only provide bullet points explaining why this is better. Here is the code \n {this}",
+          docstring = "Can you improve this docstring/comment? \n {this}",
+        },
       },
     },
   },

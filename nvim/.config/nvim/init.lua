@@ -10,3 +10,8 @@ vim.opt.winbar = "%=%m %f"
 
 -- Disable swp files
 vim.opt.swapfile = false
+
+-- Use the system clipboard for normal yank, delete, change, and put operations.
+vim.opt.clipboard = "unnamedplus"
+
+vim.opt.fileformats = { "unix", "dos" }
