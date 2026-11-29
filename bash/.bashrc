@@ -21,14 +21,15 @@ fi
 
 # don't put duplicate lines or lines starting with space in the history.
 # See bash(1) for more options
-HISTCONTROL=ignoreboth
+HISTCONTROL=ignoreboth:erasedups
 
 # append to the history file, don't overwrite it
 shopt -s histappend
 
 # for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
-HISTSIZE=10000
-HISTFILESIZE=20000
+HISTSIZE=50000
+HISTFILESIZE=100000
+HISTTIMEFORMAT='%F %T  '
 
 # check the window size after each command and, if necessary,
 # update the values of LINES and COLUMNS.
@@ -67,10 +68,20 @@ if [ -n "$force_color_prompt" ]; then
   fi
 fi
 
+# Show the branch, with * for unstaged and + for staged changes.
+__bash_git_prompt() {
+  local branch marker=''
+  branch=$(git branch --show-current 2>/dev/null) || return
+  [ -n "$branch" ] || branch=$(git rev-parse --short HEAD 2>/dev/null) || return
+  git diff --quiet --ignore-submodules -- 2>/dev/null || marker='*'
+  git diff --cached --quiet --ignore-submodules -- 2>/dev/null || marker='+'
+  printf ' (%s%s)' "$branch" "$marker"
+}
+
 if [ "$color_prompt" = yes ]; then
-  PS1='${debian_chroot:+($debian_chroot)}\[\033[01;34m\]\w\[\033[00m\]$(__git_ps1 " (%s)")\$ '
+  PS1='\[\e[1;34m\]\w\[\e[0;36m\]$(__bash_git_prompt)\[\e[0m\] \[\e[1;32m\]>\[\e[0m\] '
 else
-  PS1='${debian_chroot:+($debian_chroot)}\w$(__git_ps1 " (%s)")\$ '
+  PS1='\w$(__bash_git_prompt) > '
 fi
 unset color_prompt force_color_prompt
 
@@ -102,6 +113,10 @@ fi
 alias ll='ls -alF'
 alias la='ls -A'
 alias l='ls -CF'
+
+# Add an "alert" alias for long running commands. Use like so:
+#   sleep 10; alert
+alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
 alias vim=nvim
 alias g='git'
 alias gst='git status --short --branch'
@@ -114,7 +129,9 @@ if [ -x "$HOME/.local/bin/mise" ]; then
   eval "$("$HOME/.local/bin/mise" activate bash)"
 fi
 # Save commands across open terminals without replacing mise's prompt hook.
-PROMPT_COMMAND+=('history -a')
+if [[ ";${PROMPT_COMMAND[*]};" != *"history -a"* ]]; then
+  PROMPT_COMMAND+=('history -a')
+fi
 
 # Alias definitions.
 # You may want to put all your additions into a separate file like
@@ -139,13 +156,30 @@ if [ -r "$HOME/.cargo/env" ]; then
   . "$HOME/.cargo/env"
 fi
 
+# Rich command and option completion for CLI tools.
+if command -v uv >/dev/null 2>&1; then
+  eval "$(uv generate-shell-completion bash)"
+fi
+if command -v aws_completer >/dev/null 2>&1; then
+  complete -C "$(command -v aws_completer)" aws
+fi
+
 # Use fzf's native Bash bindings and completion integration.
+export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'
 if command -v fzf >/dev/null 2>&1; then
   eval "$(fzf --bash)"
 fi
 
+# Shell colourway. Set BASH_THEME to another file in ~/.config/bash/themes/ to switch.
+BASH_THEME="${BASH_THEME:-kanso-zen}"
+if [[ -r "$HOME/.config/bash/themes/$BASH_THEME.bash" ]]; then
+  source -- "$HOME/.config/bash/themes/$BASH_THEME.bash"
+fi
+
 # Activate bashline after other shell initialization.
-source "$HOME/.local/share/bashline/init.bash"
+if [[ -r "$HOME/.local/share/bashline/init.bash" ]]; then
+  source "$HOME/.local/share/bashline/init.bash"
+fi
 
 # herdr pane-resurrect: record running commands so herdr can rerun them after a restart
 [[ -f ~/.config/herdr/plugins-local/pane-resurrect/pane-resurrect.bash ]] && source ~/.config/herdr/plugins-local/pane-resurrect/pane-resurrect.bash
