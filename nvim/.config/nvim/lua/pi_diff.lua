@@ -1,5 +1,5 @@
 -- Side-by-side review of uncommitted changes, built on diffview.nvim.
--- Opened by the Herdr prefix+alt+d popup; on finish, comments are sent to the agent in
+-- Opened by the Herdr prefix+d popup; on finish, comments are sent to the agent in
 -- $HERDR_ACTIVE_PANE_ID, the pane that was focused when the popup opened.
 local M = {}
 
@@ -290,7 +290,7 @@ end
 local function send_to_agent()
   if #state.comments == 0 then return true end
   if not state.agent_pane then
-    notify("No Herdr pane to send comments to; open the review with prefix+alt+d.\n:qa! discards them.", vim.log.levels.ERROR)
+    notify("No Herdr pane to send comments to; open the review with prefix+d.\n:qa! discards them.", vim.log.levels.ERROR)
     return false
   end
   local result = vim.system({ "herdr", "agent", "prompt", state.agent_pane, format_comments() }, { text = true }):wait()

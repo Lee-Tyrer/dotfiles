@@ -1,12 +1,25 @@
 onboarding = false
 
 [keys]
+prefix = "ctrl+b"
 switch_tab = ""
 switch_workspace = "prefix+1..9"
 focus_pane_left = "prefix+ctrl+h"
 focus_pane_down = "prefix+ctrl+j"
 focus_pane_up = "prefix+ctrl+k"
 focus_pane_right = "prefix+ctrl+l"
+last_pane = "prefix+backtick"
+previous_tab = "prefix+shift+h"
+next_tab = "prefix+shift+l"
+cycle_pane_next = "prefix+tab"
+cycle_pane_previous = "prefix+shift+tab"
+split_vertical = "prefix+v"
+split_horizontal = "prefix+minus"
+close_pane = "prefix+x"
+zoom = "prefix+z"
+resize_mode = "prefix+r"
+# prefix+g is rebound to lazygit below.
+goto = ""
 # Alacritty sends these as CSI u sequences (see alacritty.toml).
 next_workspace = "ctrl+tab"
 previous_workspace = "ctrl+shift+tab"
@@ -14,7 +27,7 @@ previous_workspace = "ctrl+shift+tab"
 # Inspection popups. Each opens over the current pane in its working directory
 # and closes when the command exits.
 [[keys.command]]
-key = "prefix+alt+d"
+key = "prefix+d"
 type = "popup"
 # Diff review (lua/pi_diff.lua); on q, comments are sent to the agent in the focused pane.
 command = '''nvim -n -i NONE -c "lua require('pi_diff').popup()"'''
@@ -23,7 +36,7 @@ width = "95%"
 height = "95%"
 
 [[keys.command]]
-key = "prefix+alt+f"
+key = "prefix+f"
 type = "popup"
 command = '''fd --type f --hidden --exclude .git | fzf --preview "bat --color=always --style=numbers --theme=ansi {}" --bind "enter:become(nvim -R {})"'''
 description = "find file (opens read-only)"
@@ -31,15 +44,27 @@ width = "90%"
 height = "90%"
 
 [[keys.command]]
-key = "prefix+alt+s"
+# prefix+s is Herdr's settings key.
+key = "prefix+/"
 type = "popup"
 command = '''fzf --ansi --disabled --delimiter : --bind "change:reload:rg --hidden --glob '!.git' --line-number --color=always --smart-case -- {q} || true" --preview "bat --color=always --style=numbers --theme=ansi --highlight-line {2} {1}" --preview-window "+{2}/2" --bind "enter:become(nvim -R +{2} {1})"'''
 description = "search text (opens read-only)"
 width = "90%"
 height = "90%"
 
+[[keys.command]]
+key = "prefix+g"
+type = "popup"
+command = "lazygit"
+description = "lazygit"
+width = "95%"
+height = "95%"
+
 [ui]
 status_indicators = "symbols"
+# Use the outer terminal cursor so Neovim's block/bar shape changes are visible.
+host_cursor = "native"
+sidebar_start_collapsed = false
 
 # $num is reported by the lee.space-numbers plugin as "<prefix+N> <label>".
 [ui.sidebar.spaces]

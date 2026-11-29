@@ -2,6 +2,7 @@
 """Open a local OSC 8 file link in its default application."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,13 @@ from urllib.parse import unquote, urlsplit
 def fail(message: str) -> int:
     print(message, file=sys.stderr)
     return 1
+
+
+def opener() -> str:
+    # In WSL, hand files to the Windows default app instead of a Linux desktop.
+    if Path("/proc/sys/fs/binfmt_misc/WSLInterop").exists() and shutil.which("wslview"):
+        return "wslview"
+    return "xdg-open"
 
 
 def main() -> int:
@@ -23,15 +31,30 @@ def main() -> int:
     except ValueError as error:
         return fail(f"Invalid file URL: {error}")
 
-    if parsed.scheme.lower() != "file" or parsed.netloc.lower() not in ("", "localhost"):
+    if parsed.scheme.lower() != "file":
         return fail("Only local file URLs are accepted.")
     if parsed.query or parsed.fragment:
         return fail("File URLs with query strings or fragments are not accepted.")
-    if not parsed.path.startswith("/"):
+
+    path = unquote(parsed.path, errors="strict")
+    host = parsed.netloc.lower()
+    distro = os.environ.get("WSL_DISTRO_NAME", "").lower()
+    if host in ("wsl.localhost", "wsl$"):
+        # file://wsl.localhost/<distro>/home/... -> /home/...
+        first, _, rest = path.lstrip("/").partition("/")
+        if distro and first.lower() != distro:
+            return fail(f"File URL points at another WSL distro: {first}")
+        path = "/" + rest
+    elif host not in ("", "localhost"):
+        return fail("Only local file URLs are accepted.")
+    if len(path) >= 3 and path[0] == "/" and path[1].isalpha() and path[2] == ":":
+        # file:///C:/Users/... -> /mnt/c/Users/...
+        path = f"/mnt/{path[1].lower()}{path[3:]}"
+    if not path.startswith("/"):
         return fail("File URLs must contain an absolute path.")
 
     try:
-        target = Path(unquote(parsed.path, errors="strict")).resolve(strict=True)
+        target = Path(path).resolve(strict=True)
     except (OSError, RuntimeError, UnicodeError, ValueError) as error:
         return fail(f"Could not resolve the clicked file: {error}")
 
@@ -46,7 +69,7 @@ def main() -> int:
 
     try:
         subprocess.Popen(
-            ["xdg-open", str(target)],
+            [opener(), str(target)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
