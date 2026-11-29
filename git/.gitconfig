@@ -1,5 +1,8 @@
 [core]
-  editor = vim
+  editor = nvim
+  autocrlf = false
+  eol = lf
+  excludesfile = ~/.gitignore_global
 
 [fetch]
   prune = true
