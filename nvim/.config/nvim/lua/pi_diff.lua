@@ -16,6 +16,9 @@ local state = {
 }
 
 local HELP = {
+  { "j / k", "files panel: next / previous file (preview)" },
+  { "<C-d> / <C-u>", "files panel: scroll preview down / up" },
+  { "<CR>", "files panel: go into the diff at the preview line" },
   { "p", "pick uncommitted / branch" },
   { "c", "comment on line (visual: on selection, on a comment: edit)" },
   { "dc", "delete comment on line" },
@@ -307,6 +310,58 @@ local function finish()
   vim.cmd("confirm qa")
 end
 
+-- Files panel: the diff previews the file under the cursor; focus stays in the panel until <CR>.
+local function panel_file(v)
+  local item = v.panel:get_item_at_cursor()
+  -- Folders have a boolean `collapsed` field; files do not.
+  if item and type(item.collapsed) ~= "boolean" then return item end
+end
+
+local function preview()
+  local v = view()
+  local file = v and v.panel and panel_file(v)
+  if file and file ~= v.cur_entry then v:set_file(file, false) end
+end
+
+local function move_preview(method)
+  local v = view()
+  if not (v and v.panel) then return end
+  for _ = 1, vim.v.count1 do v.panel[method](v.panel) end
+  preview()
+end
+
+-- The diff window with the most content; for added or deleted files the other side is empty.
+local function preview_win()
+  local v = view()
+  local layout = v and v.cur_layout
+  if not layout then return nil end
+  local target, max = nil, -1
+  for _, win in ipairs(layout.windows or {}) do
+    if win.id and api.nvim_win_is_valid(win.id) then
+      local height = api.nvim_buf_line_count(api.nvim_win_get_buf(win.id))
+      if height > max then target, max = win.id, height end
+    end
+  end
+  return target
+end
+
+-- Run <C-d> / <C-u> in the diff window, so its cursor moves with the scroll. scrollbind moves the other side.
+local function scroll_preview(key)
+  local win = preview_win()
+  if win then api.nvim_win_call(win, function() vim.cmd("normal! " .. key) end) end
+end
+
+local function enter_preview()
+  local v = view()
+  if not (v and v.panel) then return end
+  local item = v.panel:get_item_at_cursor()
+  if not item then return end
+  if type(item.collapsed) == "boolean" then return v.panel:toggle_item_fold(item) end
+  if item ~= v.cur_entry then return v:set_file(item, true) end
+  local win = preview_win()
+  if win then api.nvim_set_current_win(win) end
+end
+
 local function map_buffer(bufnr, diff_buffer)
   if vim.b[bufnr].pi_diff_mapped then return end
   vim.b[bufnr].pi_diff_mapped = true
@@ -316,6 +371,15 @@ local function map_buffer(bufnr, diff_buffer)
   map("n", "p", pick_range, "pick review")
   map("n", "C", list_comments, "list comments")
   map("n", "?", show_help, "help")
+  if not diff_buffer then
+    map("n", "j", function() move_preview("highlight_next_file") end, "next file (preview)")
+    map("n", "<Down>", function() move_preview("highlight_next_file") end, "next file (preview)")
+    map("n", "k", function() move_preview("highlight_prev_file") end, "previous file (preview)")
+    map("n", "<Up>", function() move_preview("highlight_prev_file") end, "previous file (preview)")
+    map("n", "<C-d>", function() scroll_preview("\4") end, "scroll preview down")
+    map("n", "<C-u>", function() scroll_preview("\21") end, "scroll preview up")
+    map("n", "<CR>", enter_preview, "go into the diff")
+  end
   if diff_buffer then
     map("n", "c", function() local l = api.nvim_win_get_cursor(0)[1]; add_comment(l, l) end, "comment")
     map("x", "c", function()
