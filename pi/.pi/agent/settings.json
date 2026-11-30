@@ -27,7 +27,8 @@
   ],
   "packages": [
     "npm:pi-web-search",
-    "npm:pi-claude-bridge"
+    "npm:pi-claude-bridge",
+    "npm:@aliou/pi-processes"
   ],
   "hideThinkingBlock": false
 }
