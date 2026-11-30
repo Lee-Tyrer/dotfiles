@@ -24,6 +24,8 @@ secrets/
 **/.pi/agent/npm/node_modules/
 /pi/.pi/generated/
 /pi/.pi/agent/claude-bridge.json
+**/.pi/agent/claude-bridge/
+**/.pi/agent/local/
 
 # Herdr machine-local runtime state
 herdr/.config/herdr/session.json
