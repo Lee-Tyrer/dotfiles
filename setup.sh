@@ -170,12 +170,12 @@ if [[ -f $HOME/.bashrc && ! -L $HOME/.bashrc ]]; then
   mv -- "$HOME/.bashrc" "$backup"
   echo "Backed up existing ~/.bashrc to $backup"
 fi
-if ! stow -n -d "$repo" -t "$HOME" bash git alacritty herdr lazygit nvim pi; then
+if ! stow -n -d "$repo" -t "$HOME" bash git alacritty herdr lazygit nvim pi ado-review; then
   [[ -z ${backup:-} ]] || mv -- "$backup" "$HOME/.bashrc"
   echo 'Stow found a conflicting file; back it up yourself, then rerun setup.sh.' >&2
   exit 1
 fi
-if ! stow -d "$repo" -t "$HOME" bash git alacritty herdr lazygit nvim pi; then
+if ! stow -d "$repo" -t "$HOME" bash git alacritty herdr lazygit nvim pi ado-review; then
   if [[ -n ${backup:-} && ! -e $HOME/.bashrc && ! -L $HOME/.bashrc ]]; then
     mv -- "$backup" "$HOME/.bashrc"
   fi

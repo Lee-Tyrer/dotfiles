@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Standalone Azure DevOps PR reviewer (bound to alt+c in GlazeWM, and used by the herdr-app
+# Reviews list). With a PR URL, it opens that PR's review at once.
+export ADO_REVIEW_STANDALONE=1
+if [ -n "$1" ]; then
+  exec nvim -c "AdoReview $1"
+fi
+exec nvim +AdoReview

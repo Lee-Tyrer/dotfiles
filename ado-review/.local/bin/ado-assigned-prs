@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Print active Azure DevOps PRs where I am a reviewer, as one JSON object.
+
+The herdr-app Reviews row (mods/sidebar/prs.js) runs this script in WSL, because
+the Azure CLI login is in WSL. The orgs and their `default` flags come from the ADO
+reviewer config (~/.config/ado-review/config.json), which Neovim (key D) also edits.
+The script gets the PRs of all orgs. herdr-app filters them by the selected scope.
+
+Output: {"available": true, "orgs": [...], "prs": [...], "errors": [...]}
+or {"available": false, "error": "..."}.
+"""
+import json
+import os
+import re
+import subprocess
+import time
+import urllib.parse
+import urllib.request
+
+CONFIG = os.path.expanduser("~/.config/ado-review/config.json")
+CACHE_DIR = os.path.expanduser("~/.cache/ado-review-prs")
+FALLBACK_ORGS = [{"org": "riotintodevops", "project": "dfm", "default": True}]
+ADO_RESOURCE = "499b84ac-1321-427f-aa17-267ca6975798"
+# "feat(scope): " and similar Conventional Commits prefixes.
+CC_PREFIX = re.compile(r"^\w+(\([^)]*\))?!?:\s*")
+
+
+def access_token():
+    out = subprocess.run(
+        ["az", "account", "get-access-token", "--resource", ADO_RESOURCE,
+         "--query", "accessToken", "-o", "tsv"],
+        capture_output=True, text=True, check=True, timeout=60,
+        cwd=os.path.expanduser("~"),
+    )
+    return out.stdout.strip()
+
+
+def get(url, token):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.load(resp)
+
+
+def identities(data):
+    """The identities API returns a list, or an object with a "value" list."""
+    return (data if isinstance(data, list) else data.get("value")) or []
+
+
+def memberships(org, me, group_ids, token):
+    """Map reviewer group ID -> am I a member. Cached on disk for a day."""
+    path = os.path.join(CACHE_DIR, f"groups-{org.lower()}.json")
+    cache = None
+    try:
+        with open(path) as f:
+            cache = json.load(f)
+        if cache.get("fetched", 0) < time.time() - 86400:
+            cache = None
+    except (OSError, ValueError):
+        pass
+    if cache is None:
+        cache = {"fetched": time.time(), "member_of": None, "groups": {}}
+    vssps = f"https://vssps.dev.azure.com/{org}/_apis/identities"
+    if cache["member_of"] is None:
+        data = get(f"{vssps}?identityIds={me}&queryMembership=Expanded&api-version=7.1", token)
+        cache["member_of"] = (identities(data) or [{}])[0].get("memberOf") or []
+    missing = [gid for gid in group_ids if gid not in cache["groups"]]
+    if missing:
+        member_of = set(cache["member_of"])
+        data = get(f"{vssps}?identityIds={','.join(missing)}&queryMembership=None&api-version=7.1", token)
+        for identity in identities(data):
+            if identity:
+                cache["groups"][identity["id"]] = identity.get("descriptor") in member_of
+        for gid in missing:
+            cache["groups"].setdefault(gid, False)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(cache, f)
+    return cache["groups"]
+
+
+def load_orgs():
+    try:
+        with open(CONFIG) as f:
+            orgs = json.load(f).get("orgs") or FALLBACK_ORGS
+    except (OSError, ValueError):
+        orgs = FALLBACK_ORGS
+    return [{"key": f"{o['org']}/{o['project']}", "org": o["org"], "project": o["project"],
+             "default": o.get("default") is True} for o in orgs]
+
+
+def fetch_prs(orgs):
+    token = access_token()
+    prs, errors, me_by_org = [], [], {}
+    for entry in orgs:
+        org, project = entry["org"], entry["project"]
+        base = f"https://dev.azure.com/{org}"
+        project_url = f"{base}/{urllib.parse.quote(project)}"
+        try:
+            if org not in me_by_org:
+                me_by_org[org] = get(f"{base}/_apis/connectiondata", token)["authenticatedUser"]["id"]
+            me = me_by_org[org]
+            # Same rule as "Review requested" in Neovim: I am a reviewer, or I am in a
+            # reviewer group, and I am not the author.
+            data = get(f"{project_url}/_apis/git/pullrequests?searchCriteria.status=active"
+                       "&$top=500&api-version=7.1", token)
+            active = [pr for pr in data.get("value", [])
+                      if pr.get("createdBy", {}).get("id") != me]
+            group_ids = {r["id"] for pr in active for r in pr.get("reviewers", [])
+                         if r.get("isContainer")}
+            groups = memberships(org, me, group_ids, token)
+        except Exception as exc:
+            errors.append(f"{entry['key']}: {type(exc).__name__}")
+            continue
+        for pr in active:
+            reviewers = pr.get("reviewers", [])
+            direct = next((r for r in reviewers if r.get("id") == me), None)
+            via_group = any(r.get("isContainer") and groups.get(r["id"]) for r in reviewers)
+            if not direct and not via_group:
+                continue
+            repo = pr["repository"]
+            prs.append({
+                "id": pr["pullRequestId"],
+                "title": CC_PREFIX.sub("", pr.get("title", "")).strip(),
+                "repo": repo["name"],
+                "org": entry["key"],
+                "author": pr.get("createdBy", {}).get("displayName", ""),
+                "created": pr.get("creationDate"),
+                "draft": pr.get("isDraft", False),
+                "vote": (direct or {}).get("vote", 0),
+                "viaGroup": direct is None,
+                "url": f"{project_url}/_git/{urllib.parse.quote(repo['name'])}"
+                       f"/pullrequest/{pr['pullRequestId']}",
+            })
+    # PRs without my vote first, then the newest first.
+    prs.sort(key=lambda p: p["created"] or "", reverse=True)
+    prs.sort(key=lambda p: p["vote"] != 0)
+    return prs, errors
+
+
+def main():
+    orgs = load_orgs()
+    try:
+        prs, errors = fetch_prs(orgs)
+        result = {"available": True, "orgs": orgs, "prs": prs, "errors": errors}
+    except subprocess.CalledProcessError:
+        result = {"available": False, "orgs": orgs, "error": "Run az login in WSL"}
+    except Exception as exc:
+        result = {"available": False, "orgs": orgs, "error": type(exc).__name__}
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()

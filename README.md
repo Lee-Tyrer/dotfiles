@@ -8,6 +8,8 @@ Personal configuration managed with [GNU Stow](https://www.gnu.org/software/stow
 - `alacritty` — terminal configuration
 - `git` — Git configuration
 - `herdr` — Herdr keybindings, theme, and inspection popups (`prefix+d` diff review with comments sent to the focused agent, `prefix+f` find file, `prefix+/` search text, `prefix+g` lazygit)
+- `herdr-app` — Herdr desktop app (Windows) settings, keys, the `workbench` layout, the `sumi`/`washi` themes, and the `sidebar`, `diff-tool` and `equal-split` mods. Not a Stow package: see [Herdr app](#herdr-app).
+- `ado-review` — Azure DevOps PR scripts (`ado-assigned-prs`, `ado-review`) and their organisation list. The Herdr app sidebar uses them.
 - `lazygit` — Lazygit configuration
 - `nvim` — Neovim/LazyVim configuration
 - `pi` — Pi coding-agent settings, keybindings, skills, and extensions
@@ -28,6 +30,17 @@ cd "$HOME/dotfiles"
 Use `stow -R -t "$HOME" <package>` to restow a package after changing its layout, and `stow -D -t "$HOME" <package>` to unlink it.
 
 Bash loads [bashline](bash/.local/share/bashline/README.md) automatically for inline history suggestions (Right Arrow to accept) and an fzf completion menu (Tab).
+
+## Herdr app
+
+The Herdr desktop app runs on Windows and reads `%USERPROFILE%\.config\herdr-app`. Windows cannot follow WSL symlinks, so `herdr-app/sync.sh` copies the files instead of Stow:
+
+```sh
+herdr-app/sync.sh pull   # app config -> repository, before you commit
+herdr-app/sync.sh push   # repository -> app config, on a new machine
+```
+
+The script copies only the personal files. Herdr writes the shipped layouts, mods and themes again on each start. Set `HERDR_APP_HOME` to use a different app config folder.
 
 ## Secrets
 

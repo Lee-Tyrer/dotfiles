@@ -1,0 +1,9 @@
+{
+  "current": 0,
+  "orgs": [
+    { "org": "riotintodevops", "project": "dfm", "default": true },
+    { "org": "RTIO-IOps-Optimisation", "project": "E2E", "name": "E2E Inload", "repos": ["E2E-FSP-Inload-*"], "default": false },
+    { "org": "RTIO-IOps-Optimisation", "project": "E2E", "name": "E2E ISM", "repos": ["E2E*ISM*"], "default": false }
+  ],
+  "clone_dir": "/tmp/ado-review"
+}
