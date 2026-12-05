@@ -1,6 +1,6 @@
 {
   "lastChangelogVersion": "1.7.0",
-  "theme": "kanso-mist",
+  "theme": "washi/sumi",
   "editorPaddingX": 1,
   "quietStartup": true,
   "tuiMode": "fullscreen",

@@ -8,7 +8,7 @@ Personal configuration managed with [GNU Stow](https://www.gnu.org/software/stow
 - `alacritty` — terminal configuration
 - `git` — Git configuration
 - `herdr` — Herdr keybindings, theme, and inspection popups (`prefix+d` diff review with comments sent to the focused agent, `prefix+f` find file, `prefix+/` search text, `prefix+g` lazygit)
-- `herdr-app` — Herdr desktop app (Windows) settings, keys, the `workbench` layout, the `sumi`/`washi` themes, and the `sidebar`, `diff-tool` and `equal-split` mods. Not a Stow package: see [Herdr app](#herdr-app).
+- `herdr-app` — Herdr desktop app settings, keys, the `workbench` layout, the `sumi`/`washi` themes, and the `sidebar`, `diff-tool` and `equal-split` mods. Not a Stow package: see [Herdr app](#herdr-app).
 - `ado-review` — Azure DevOps PR scripts (`ado-assigned-prs`, `ado-review`) and their organisation list. The Herdr app sidebar uses them.
 - `lazygit` — Lazygit configuration
 - `nvim` — Neovim/LazyVim configuration
@@ -33,7 +33,7 @@ Bash loads [bashline](bash/.local/share/bashline/README.md) automatically for in
 
 ## Herdr app
 
-The Herdr desktop app runs on Windows and reads `%USERPROFILE%\.config\herdr-app`. Windows cannot follow WSL symlinks, so `herdr-app/sync.sh` copies the files instead of Stow:
+The Herdr desktop app reads `~/.config/herdr-app`. On WSL, the app runs on Windows and reads `%USERPROFILE%\.config\herdr-app`. Windows cannot follow WSL symlinks, so `herdr-app/sync.sh` copies the files instead of Stow:
 
 ```sh
 herdr-app/sync.sh pull   # app config -> repository, before you commit

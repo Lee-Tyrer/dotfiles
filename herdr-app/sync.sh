@@ -14,9 +14,13 @@ usage() {
 repo_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)/config"
 if [[ -n ${HERDR_APP_HOME:-} ]]; then
   app_dir=$HERDR_APP_HOME
-else
+elif command -v cmd.exe >/dev/null 2>&1; then
+  # WSL: the app runs on Windows.
   win_home=$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')
   app_dir="$(wslpath "$win_home")/.config/herdr-app"
+else
+  # Native Linux: the app runs on this machine.
+  app_dir=$HOME/.config/herdr-app
 fi
 
 files=(settings.json keys.json layouts/workbench.json themes/sumi.json themes/washi.json)
